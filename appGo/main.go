@@ -26,7 +26,8 @@ var (
 	)
 )
 
-var logger = slog.New(slog.NewJSONHandler(os.Stdout, nil))
+var logger = slog.New(traceHandler{slog.NewJSONHandler(os.Stdout, nil)})
+
 // Pre-create every path's counter at 0. A labelled series only exists after its
 // first Inc(), so Prometheus would first see it already at its final value and
 // rate()/increase() would miss that whole first burst of requests.
@@ -92,12 +93,12 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 	requestsTotal.WithLabelValues("/").Inc()
 	count, err := s.countMessages(r.Context())
 	if err != nil {
-		logger.Error("count messages failed", "error", err)
+		logger.ErrorContext(r.Context(), "count messages failed", "error", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
 	messagesTotal.Set(float64(count))
-	logger.Info("handled home", "messages", count)
+	logger.InfoContext(r.Context(), "handled home", "messages", count)
 	w.Write([]byte("deVops45 demo app — messages stored: " + strconv.Itoa(count) + "\n"))
 }
 
@@ -110,11 +111,11 @@ func (s *server) handleAddMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.insertMessage(r.Context(), body); err != nil {
-		logger.Error("insert failed", "error", err)
+		logger.ErrorContext(r.Context(), "insert failed", "error", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
-	logger.Info("message added", "body", body)
+	logger.InfoContext(r.Context(), "message added", "body", body)
 	w.Write([]byte("added: " + body + "\n"))
 }
 
@@ -123,7 +124,7 @@ func (s *server) handleListMessages(w http.ResponseWriter, r *http.Request) {
 	requestsTotal.WithLabelValues("/api/messages").Inc()
 	msgs, err := s.listMessages(r.Context())
 	if err != nil {
-		logger.Error("list failed", "error", err)
+		logger.ErrorContext(r.Context(), "list failed", "error", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
