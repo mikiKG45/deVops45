@@ -73,7 +73,13 @@ func main() {
 	mux.Handle("/metrics", promhttp.Handler())
 
 	logger.Info("starting server", "addr", ":8080")
-	handler := otelhttp.NewHandler(mux, "http.server")
+	// Don't trace probe and scrape traffic
+	// The filter only skips the span — the request itself is still served normally.
+	handler := otelhttp.NewHandler(mux, "http.server",
+		otelhttp.WithFilter(func(r *http.Request) bool {
+			return r.URL.Path != "/healthz" && r.URL.Path != "/metrics"
+		}),
+	)
 	if err := http.ListenAndServe(":8080", handler); err != nil {
 
 		logger.Error("server failed", "error", err)
