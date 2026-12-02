@@ -50,8 +50,24 @@ grafana:
       uid: loki
       url: http://loki.monitoring.svc.cluster.local:3100
       access: proxy # Grafana's backend calls Loki, not your browser
+      # Log → trace: find trace_id in each line and link it to Tempo.
+      jsonData:
+        derivedFields:
+          - name: TraceID
+            matcherRegex: '"trace_id":"(\w+)"' # group (...) = the value used in the link
+            datasourceUid: tempo # internal link to our Tempo datasource (by uid)
+            url: '$${__value.raw}' # the query sent to Tempo = the matched trace ID
+            urlDisplayLabel: Open trace in Tempo
     - name: Tempo
       type: tempo
       uid: tempo
       url: http://tempo.monitoring.svc.cluster.local:3200 # Tempo's query API
       access: proxy
+      # Trace → logs: from a span, open Loki filtered to this trace's lines.
+      jsonData:
+        tracesToLogsV2:
+          datasourceUid: loki
+          spanStartTimeShift: '-5m' # search window around the span
+          spanEndTimeShift: '5m'
+          customQuery: true
+          query: '{app="demo-app"} |= "$${__trace.traceId}"'
