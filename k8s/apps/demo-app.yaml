@@ -41,6 +41,10 @@ spec:
             # The AWS SDK needs a region to call Secrets Manager; don't rely on injection.
             - name: AWS_REGION
               value: eu-central-1
+            # Where to send traces (OTLP over HTTP). The OTel SDK appends /v1/traces;
+            # "http://" = no TLS inside the cluster. Unset = tracing is a no-op.
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://tempo.monitoring.svc.cluster.local:4318
           # Ready = may receive traffic (ALB waits for this). Startup includes the DB connect.
           readinessProbe:
             httpGet:

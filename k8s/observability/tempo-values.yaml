@@ -1,0 +1,26 @@
+# Grafana Tempo — trace storage, single-binary mode. Chart lives in the
+# grafana-community repo (the grafana/ repo's Tempo charts are deprecated there).
+# Defaults already fit us: local storage, no PVC, 24h retention, OTLP receivers
+# on 4317 (gRPC) and 4318 (HTTP). Only the overrides below.
+
+# tempo-query is a Jaeger-UI adapter; we query Tempo from Grafana instead.
+tempoQuery:
+  enabled: false
+
+tempo:
+  # Tempo writes traces + WAL under /var/tempo, but the chart mounts nothing there
+  # when persistence is off. Make it an explicit emptyDir (same as Loki), writable
+  # by the pod's fsGroup 10001, living as long as the pod.
+  extraVolumeMounts:
+    - name: data
+      mountPath: /var/tempo
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+extraVolumes:
+  - name: data
+    emptyDir: {}
