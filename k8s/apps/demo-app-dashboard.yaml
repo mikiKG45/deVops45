@@ -1,0 +1,74 @@
+# Grafana dashboard for the demo app, as code. The Grafana sidecar (from
+# kube-prometheus-stack) watches ALL namespaces for ConfigMaps labelled
+# grafana_dashboard: "1" and loads the JSON inside as a dashboard. It lives next
+# to the app: whoever owns the app owns its dashboard. UI edits are not saved
+# back: change it here, in git.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: demo-app-dashboard
+  namespace: demo
+  labels:
+    grafana_dashboard: "1"
+data:
+  demo-app.json: |
+    {
+      "uid": "demo-app",
+      "title": "deVops45 / demo-app",
+      "tags": ["devops45"],
+      "timezone": "browser",
+      "refresh": "30s",
+      "time": { "from": "now-30m", "to": "now" },
+      "panels": [
+        {
+          "type": "stat",
+          "title": "Pods up",
+          "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "refId": "A", "expr": "sum(up{namespace=\"demo\", job=\"demo-app\"})" }
+          ]
+        },
+        {
+          "type": "stat",
+          "title": "Messages stored",
+          "gridPos": { "x": 0, "y": 4, "w": 6, "h": 4 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "refId": "A", "expr": "max(app_messages_total)" }
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "Requests/s by path",
+          "gridPos": { "x": 6, "y": 0, "w": 18, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (path) (rate(app_requests_total[$__rate_interval]))",
+              "legendFormat": "{{path}}"
+            }
+          ]
+        },
+        {
+          "type": "logs",
+          "title": "Logs (open a line: Open trace in Tempo)",
+          "gridPos": { "x": 0, "y": 8, "w": 24, "h": 10 },
+          "datasource": { "type": "loki", "uid": "loki" },
+          "options": { "showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Descending" },
+          "targets": [
+            { "refId": "A", "expr": "{app=\"demo-app\"} |= \"{\"" }
+          ]
+        },
+        {
+          "type": "table",
+          "title": "Recent traces",
+          "gridPos": { "x": 0, "y": 18, "w": 24, "h": 8 },
+          "datasource": { "type": "tempo", "uid": "tempo" },
+          "targets": [
+            { "refId": "A", "queryType": "traceql", "query": "{resource.service.name=\"devops45-app\"}", "limit": 20 }
+          ]
+        }
+      ]
+    }
