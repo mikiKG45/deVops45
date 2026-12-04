@@ -22,6 +22,7 @@ helm repo add eks https://aws.github.io/eks-charts --force-update
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
 helm repo add grafana https://grafana.github.io/helm-charts --force-update
 helm repo add grafana-community https://grafana-community.github.io/helm-charts --force-update
+helm repo add argo https://argoproj.github.io/argo-helm --force-update
 helm repo update
 
 echo "==> [3/5] AWS Load Balancer Controller (values from Terraform outputs)..."
@@ -51,8 +52,13 @@ helm upgrade --install loki grafana/loki -n monitoring --version 7.7.0 -f k8s/ob
 helm upgrade --install alloy grafana/alloy -n monitoring --version 1.16.0 -f k8s/observability/alloy-values.yaml
 helm upgrade --install tempo grafana-community/tempo -n monitoring --version 3.2.1 -f k8s/observability/tempo-values.yaml
 
-echo "==> [5/5] App + ServiceMonitor + dashboard..."
-kubectl apply -f k8s/apps/demo-app.yaml -f k8s/apps/demo-app-servicemonitor.yaml -f k8s/apps/demo-app-dashboard.yaml
-kubectl rollout status deployment/demo-app -n demo
+echo "==> [5/5] Argo CD + hand the app over to it (GitOps: Argo syncs k8s/apps/ from git)..."
+helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace \
+  --version 10.20.4 -f k8s/argocd/argocd-values.yaml --wait
+kubectl apply -f k8s/argocd/applications/demo-app.yaml
+# Argo creates the app on its own; wait until it reports every object healthy.
+# (Not `rollout status`: right now the Deployment doesn't exist yet, Argo makes it.)
+kubectl wait application/demo-app -n argocd \
+  --for=jsonpath='{.status.health.status}'=Healthy --timeout=10m
 
 echo "==> Restore done. Check: kubectl get pods -A | grep -v Running"

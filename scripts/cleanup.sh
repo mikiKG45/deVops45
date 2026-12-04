@@ -8,13 +8,20 @@ set -euo pipefail
 REGION="eu-central-1"
 PROFILE="devops45"
 
-echo "==> [1/4] Deleting Kubernetes Ingresses (controller removes ALBs gracefully)..."
-if kubectl cluster-info >/dev/null 2>&1; then
+echo "==> [1/4] Stopping Argo CD sync, then deleting Ingresses (controller removes ALBs)..."
+# Only touch the EKS cluster: never run deletes against the local k3s by mistake.
+if kubectl cluster-info >/dev/null 2>&1 && [[ "$(kubectl config current-context)" == *devops45-dev-eks* ]]; then
+  # Argo self-heal would re-create a deleted Ingress (and with it a new ALB, which
+  # then blocks VPC deletion). Delete the Applications first. Ours have no
+  # resources-finalizer, so their objects stay; Argo just stops managing them.
+  if kubectl get crd applications.argoproj.io >/dev/null 2>&1; then
+    kubectl delete applications --all -n argocd
+  fi
   kubectl delete ingress --all --all-namespaces --ignore-not-found=true
   echo "    waiting 30s for the controller to delete ALBs..."
   sleep 30
 else
-  echo "    cluster not reachable, skipping kubectl step."
+  echo "    EKS cluster not reachable (or wrong kubectl context), skipping kubectl step."
 fi
 
 echo "==> [2/4] Uninstalling the AWS Load Balancer Controller (Helm)..."
