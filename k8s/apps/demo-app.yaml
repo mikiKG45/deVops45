@@ -31,7 +31,7 @@ spec:
       containers:
         - name: app
           # Tag = git commit SHA that CI built. Immutable, so this always means the same image.
-          image: 705959604116.dkr.ecr.eu-central-1.amazonaws.com/devops45/demo-app:578b62ce88166632d11df06d3f297719b4a90071
+          image: 705959604116.dkr.ecr.eu-central-1.amazonaws.com/devops45/demo-app:03be416b64b25661df2bb7abd323fad94c5e7110
           ports:
             - name: http
               containerPort: 8080
