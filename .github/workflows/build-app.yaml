@@ -13,7 +13,13 @@ on:
 # Least privilege for the workflow's own GitHub token.
 permissions:
   id-token: write # allow requesting the OIDC JWT that AWS will verify
-  contents: read  # allow checking out the code, nothing more
+  contents: write  # allow checking out the code, nothing more
+
+# One run at a time, in push order. Without this, two quick pushes could finish
+# out of order and the OLDER build would write its tag last (silent rollback).
+concurrency:
+  group: build-app
+  cancel-in-progress: false
 
 env:
   AWS_REGION: eu-central-1
@@ -56,3 +62,19 @@ jobs:
           # Reuse Docker layers between runs (the go mod download layer especially).
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # GitOps hand-off: record the new image in git. Argo CD sees the commit and
+      # deploys it. CI never talks to the cluster.
+      - name: Update image tag in manifest
+        run: |
+          MANIFEST=k8s/apps/demo-app.yaml
+          sed -i -E "s#(image: .*/${ECR_REPOSITORY}):[0-9a-f]{40}#\1:${GITHUB_SHA}#" "$MANIFEST"
+          # Fail loudly if the image line wasn't found (e.g. its format changed).
+          grep -q ":${GITHUB_SHA}" "$MANIFEST" || { echo "image line not updated"; exit 1; }
+          if git diff --quiet "$MANIFEST"; then echo "tag already current"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$MANIFEST"
+          git commit -m "deploy: demo-app ${GITHUB_SHA::7}"
+          git pull --rebase origin main
+          git push origin HEAD:main

@@ -99,7 +99,7 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	messagesTotal.Set(float64(count))
 	logger.InfoContext(r.Context(), "handled home", "messages", count)
-	w.Write([]byte("deVops45 demo app — messages stored: " + strconv.Itoa(count) + "\n"))
+	w.Write([]byte("deVops45 demo app (deployed by Argo CD) — messages stored: " + strconv.Itoa(count) + "\n"))
 }
 
 // GET /messages?body=... — inserts a message.
