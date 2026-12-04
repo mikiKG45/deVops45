@@ -1,0 +1,20 @@
+# Argo CD Application: keeps the cluster equal to k8s/apps/ on main.
+# Deploying the demo app is now a git commit; Argo pulls and syncs it.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo-app
+  namespace: argocd # Application objects live in Argo's own namespace
+spec:
+  project: default # Argo "project" = permission boundary; default allows everything
+  source:
+    repoURL: https://github.com/mikiKG45/deVops45.git # public repo: no credentials needed
+    targetRevision: main # branch to follow
+    path: k8s/apps # every YAML in this folder (not subfolders)
+  destination:
+    server: https://kubernetes.default.svc # "this cluster" (the one Argo runs in)
+    namespace: demo # default namespace for objects that don't set one
+  syncPolicy:
+    automated: # sync on its own when git changes; no button to press
+      prune: true # a file removed from git -> its object is deleted from the cluster
+      selfHeal: true # a manual change in the cluster -> reverted to git

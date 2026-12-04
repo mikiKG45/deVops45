@@ -1,0 +1,56 @@
+# Argo CD — GitOps controller: watches this git repo and syncs the cluster to it.
+# Single replicas, no SSO; reached via port-forward. Our repo is public, so Argo
+# needs no git credentials to read it.
+
+# Dex = SSO bridge (GitHub/Google login). We use the local admin user only.
+dex:
+  enabled: false
+
+# Notifications controller (Slack/e-mail on sync events). Not needed yet.
+notifications:
+  enabled: false
+
+# Serve plain HTTP: we only reach the UI through kubectl port-forward (an
+# encrypted tunnel already), so in-cluster TLS would only add a self-signed
+# certificate warning. With a real Ingress, TLS would terminate there.
+configs:
+  params:
+    server.insecure: true
+
+# Small requests/limits: one app, two nodes. The controller (the part that
+# compares git with the cluster) does the most work.
+controller:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+repoServer:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+server:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+redis:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+applicationSet:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
