@@ -1,0 +1,27 @@
+# Tempo (trace storage) managed by Argo CD. Note the different Helm repo: the
+# tempo chart moved to grafana-community.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tempo
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://grafana-community.github.io/helm-charts
+      chart: tempo
+      targetRevision: 3.2.1
+      helm:
+        releaseName: tempo
+        valueFiles:
+          - $values/k8s/observability/tempo-values.yaml
+    - repoURL: https://github.com/mikiKG45/deVops45.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
