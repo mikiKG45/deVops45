@@ -44,10 +44,21 @@ for LB in $(aws elbv2 describe-load-balancers --region "$REGION" --profile "$PRO
   echo "    deleting LB $LB"
   aws elbv2 delete-load-balancer --load-balancer-arn "$LB" --region "$REGION" --profile "$PROFILE" || true
 done
+echo "    waiting 20s for load balancer ENIs to detach..."
+sleep 20
+
+# A target group can't be deleted while a load balancer (even one being deleted)
+# still uses it, so delete them AFTER the wait, with retries like the SGs below.
 for TG in $(aws elbv2 describe-target-groups --region "$REGION" --profile "$PROFILE" \
   --query "TargetGroups[?VpcId=='$VPC_ID'].TargetGroupArn" --output text); do
-  echo "    deleting target group $TG"
-  aws elbv2 delete-target-group --target-group-arn "$TG" --region "$REGION" --profile "$PROFILE" 2>/dev/null || true
+  for attempt in 1 2 3 4 5; do
+    if aws elbv2 delete-target-group --target-group-arn "$TG" --region "$REGION" --profile "$PROFILE" 2>/dev/null; then
+      echo "    deleted target group $TG"
+      break
+    fi
+    echo "    target group still in use, retry $attempt/5 in 10s..."
+    sleep 10
+  done
 done
 
 echo "    waiting 20s for load balancer ENIs to detach..."
