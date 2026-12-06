@@ -61,9 +61,6 @@ for TG in $(aws elbv2 describe-target-groups --region "$REGION" --profile "$PROF
   done
 done
 
-echo "    waiting 20s for load balancer ENIs to detach..."
-sleep 20
-
 echo "==> [4/4] Deleting leftover controller-managed security groups (k8s-*)..."
 for SG in $(aws ec2 describe-security-groups --region "$REGION" --profile "$PROFILE" \
   --filters "Name=vpc-id,Values=$VPC_ID" \
