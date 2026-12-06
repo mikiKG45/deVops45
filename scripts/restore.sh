@@ -46,6 +46,14 @@ helm upgrade --install aws-load-balancer-controller eks/aws-load-balancer-contro
 
 echo "==> [4/5] Observability stack (monitoring first: it creates the namespace + CRDs)..."
 cd "$REPO_ROOT"
+# Grafana admin Secret, created here so the password never lands in git.
+# Only if missing: re-running the script must not change the password.
+kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
+if ! kubectl get secret grafana-admin -n monitoring >/dev/null 2>&1; then
+  kubectl create secret generic grafana-admin -n monitoring \
+    --from-literal=admin-user=admin \
+    --from-literal=admin-password="$(openssl rand -base64 24)"
+fi
 helm upgrade --install monitoring prometheus-community/kube-prometheus-stack -n monitoring --create-namespace \
   --version 93.11.0 -f k8s/observability/kube-prometheus-stack-values.yaml
 helm upgrade --install loki grafana/loki -n monitoring --version 7.7.0 -f k8s/observability/loki-values.yaml

@@ -38,10 +38,14 @@ prometheus:
         memory: 2Gi
 
 grafana:
-  # The chart's default password is the public string "prom-operator". Empty =
-  # the Grafana chart generates a random 40-char password into a Secret instead,
-  # so no password is ever written into git.
-  adminPassword: ""
+    # Admin credentials come from a Secret that is NOT in git (the repo is public).
+  # restore.sh creates it with a random password. We can't let the chart generate
+  # one: it uses Helm's lookup(), which Argo CD doesn't support, so every Argo
+  # render would produce a NEW password (endless OutOfSync + password churn).
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
   # Extra datasources next to the built-in Prometheus one. Grafana's datasource
   # sidecar picks them up from a ConfigMap the chart renders.
   additionalDataSources:
