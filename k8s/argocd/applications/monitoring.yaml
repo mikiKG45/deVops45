@@ -1,0 +1,37 @@
+# kube-prometheus-stack (Prometheus, Grafana, Alertmanager, operator) managed by
+# Argo CD: chart from the upstream Helm repo, values from OUR git repo.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    # Source 1: the chart itself, pinned to an exact version.
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 93.11.0
+      helm:
+        # Same release name as the old `helm install monitoring ...`, so every
+        # object gets the same name (monitoring-grafana, ...) and Argo ADOPTS the
+        # running objects instead of creating a second copy.
+        releaseName: monitoring
+        valueFiles:
+          - $values/k8s/observability/kube-prometheus-stack-values.yaml
+    # Source 2: our repo, used only as a place to read the values file from.
+    - repoURL: https://github.com/mikiKG45/deVops45.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # The chart's CRDs are huge (crd-prometheuses.yaml is ~840 KB). Normal
+      # (client-side) apply stores a full copy in an annotation, which is capped
+      # at 256 KB, so it fails. Server-side apply doesn't use that annotation.
+      - ServerSideApply=true
