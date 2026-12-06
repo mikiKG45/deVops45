@@ -15,6 +15,8 @@ if kubectl cluster-info >/dev/null 2>&1 && [[ "$(kubectl config current-context)
   # then blocks VPC deletion). Delete the Applications first. Ours have no
   # resources-finalizer, so their objects stay; Argo just stops managing them.
   if kubectl get crd applications.argoproj.io >/dev/null 2>&1; then
+    # root first: while it lives, it re-creates any child Application we delete.
+    kubectl delete application root -n argocd --ignore-not-found
     kubectl delete applications --all -n argocd
   fi
   kubectl delete ingress --all --all-namespaces --ignore-not-found=true

@@ -1,0 +1,24 @@
+# App of apps: the ONLY Application applied by hand (restore.sh). Its source is
+# the folder of Application manifests, so adding/removing a file there adds/removes
+# an app. Everything else on the platform then follows from git.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/mikiKG45/deVops45.git
+    targetRevision: main
+    path: k8s/argocd/applications
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd # the child Application objects live in Argo's namespace
+  syncPolicy:
+    automated:
+      # A file removed from applications/ -> that Application is deleted. Our
+      # children have no resources-finalizer, so their workloads stay running
+      # (orphaned) — removing an app from the cluster is a deliberate extra step.
+      prune: true
+      selfHeal: true

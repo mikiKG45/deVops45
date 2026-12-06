@@ -18,3 +18,12 @@ spec:
     automated: # sync on its own when git changes; no button to press
       prune: true # a file removed from git -> its object is deleted from the cluster
       selfHeal: true # a manual change in the cluster -> reverted to git
+    # On a fresh cluster this app can start before `monitoring` has created the
+    # ServiceMonitor CRD; the sync fails and auto-sync won't retry the same commit
+    # on its own. Retry with backoff: 5s, 10s, 20s, ... up to 3m between attempts.
+    retry:
+      limit: 10
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
